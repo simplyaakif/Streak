@@ -14,6 +14,7 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\BooleanColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -50,7 +51,15 @@ class ExpenseResource extends Resource
 
             DatePicker::make('due_date'),
 
-            Checkbox::make('is_paid'),
+            Select::make('account_id')
+                ->label('Paid From')
+                ->relationship('account', 'title')
+                ->searchable()
+                ->required(fn (Get $get): bool => (bool) $get('is_paid'))
+                ->helperText('Required to mark this expense as paid; the amount is deducted from this account.'),
+
+            Checkbox::make('is_paid')
+                ->live(),
 
             Placeholder::make('created_at')->label('Created Date')->content(fn (?Expense $record): string => $record?->created_at?->diffForHumans() ?? '-'),
 
@@ -76,6 +85,8 @@ class ExpenseResource extends Resource
             TextColumn::make('paid_to'),
 
             TextColumn::make('vendor.name')->searchable()->sortable(),
+
+            TextColumn::make('account.title')->label('Paid From'),
 
             TextColumn::make('due_date')->date(),
         ]);

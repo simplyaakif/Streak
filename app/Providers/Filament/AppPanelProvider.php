@@ -29,6 +29,7 @@ class AppPanelProvider extends PanelProvider
             ->default()
             ->id('app')
             ->path('streak')
+            ->viteTheme('resources/css/filament/app/theme.css')
             ->login()
             ->colors([
                 'primary' => Color::Cyan,

@@ -2,6 +2,7 @@
 
     namespace App\Models;
 
+    use App\Traits\PostsToLedger;
     use Carbon\Carbon;
     use Illuminate\Database\Eloquent\Builder;
     use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@
 
     class Recovery extends Model implements HasMedia {
         use InteractsWithMedia;
+        use PostsToLedger;
         protected $guarded = [];
 
         protected function casts(): array
@@ -90,6 +92,31 @@
                 return 0;
             }
 
+        }
+
+        public function shouldPostToLedger(): bool
+        {
+            return (bool) $this->is_paid && (bool) $this->account_id;
+        }
+
+        public function ledgerWatchedAttributes(): array
+        {
+            return ['is_paid', 'amount', 'account_id'];
+        }
+
+        public function ledgerEntryDate(): mixed
+        {
+            return $this->attributes['paid_on'] ?? now();
+        }
+
+        public function ledgerDescription(): string
+        {
+            return "Fee Recovery - Student #{$this->student_id}";
+        }
+
+        public function ledgerAmount(): float
+        {
+            return (float) $this->amount;
         }
 
     }

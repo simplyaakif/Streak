@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use Filament\Schemas\Schema;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Tables\Columns\TextColumn;
@@ -57,7 +58,10 @@ class RecoveryResource extends Resource
                     ->helperText('1 = original admission fee, 2+ = subsequent recovery installment')
                     ->afterStateHydrated(fn (TextInput $component, ?Recovery $record) => $component->state($record?->meta['installment_number'] ?? null)),
                 DatePicker::make('paid_on'),
-                TextInput::make('account_id'),
+                Select::make('account_id')
+                    ->label('Paid Into')
+                    ->relationship('account', 'title')
+                    ->searchable(),
                 TextInput::make('slip_number')
                     ->maxLength(255),
                 TextInput::make('course_id')

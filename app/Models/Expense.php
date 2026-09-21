@@ -2,6 +2,7 @@
 
     namespace App\Models;
 
+    use App\Traits\PostsToLedger;
     use Auth;
     use Carbon\Carbon;
     use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,6 +11,7 @@
     class Expense extends Model {
 
         use HasFactory;
+        use PostsToLedger;
         protected $guarded = [];
         protected $casts=[
             'is_paid'=>'boolean',
@@ -63,6 +65,11 @@
             return $this->belongsTo(Employee::class,'paid_by');
         }
 
+        public function account()
+        {
+            return $this->belongsTo(Account::class);
+        }
+
 
         public function pay_now()
         {
@@ -74,6 +81,33 @@
                 return "Paid Successfully";
             }
                 return "Already Paid";
+        }
+
+        public function shouldPostToLedger(): bool
+        {
+            return (bool) $this->is_paid && (bool) $this->account_id;
+        }
+
+        public function ledgerWatchedAttributes(): array
+        {
+            return ['is_paid', 'amount', 'account_id'];
+        }
+
+        public function ledgerEntryDate(): mixed
+        {
+            return $this->paid_on ?? now();
+        }
+
+        public function ledgerDescription(): string
+        {
+            $type = static::types[$this->type] ?? $this->type;
+
+            return $this->paid_to ? "Expense: {$type} - {$this->paid_to}" : "Expense: {$type}";
+        }
+
+        public function ledgerAmount(): float
+        {
+            return -1 * (float) $this->amount;
         }
 
 

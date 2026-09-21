@@ -2,6 +2,7 @@
 
     namespace App\Models;
 
+    use App\Traits\PostsToLedger;
     use Staudenmeir\EloquentHasManyDeep\HasRelationships;
     use Carbon\Carbon;
     use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +12,7 @@
         use HasRelationships;
 
         use HasFactory;
+        use PostsToLedger;
 
         protected $guarded = [];
         public const Types
@@ -45,15 +47,34 @@
 
         public function account()
         {
-            return $this->hasOneDeep(
-                Account::class,
-                    [Transaction::class],
-//                    [null, 'id', 'account_id'],
-                    ['account_id', 'id'],
-                    ['id','transactionable_id']
-//                    [null, ['transactionable_type', 'transactionable_id'], 'id']
-            );
-//            return $this->hasOneDeepFromRelations($this->transaction(),(new Transaction)->account());
+            return $this->belongsTo(Account::class);
+        }
+
+        public function shouldPostToLedger(): bool
+        {
+            return (bool) $this->account_id;
+        }
+
+        public function ledgerWatchedAttributes(): array
+        {
+            return ['amount', 'account_id'];
+        }
+
+        public function ledgerEntryDate(): mixed
+        {
+            return $this->paid_on ?? $this->created_at ?? now();
+        }
+
+        public function ledgerDescription(): string
+        {
+            $type = static::Types[$this->type] ?? $this->type;
+
+            return "Income: {$type}";
+        }
+
+        public function ledgerAmount(): float
+        {
+            return (float) $this->amount;
         }
 
     }
