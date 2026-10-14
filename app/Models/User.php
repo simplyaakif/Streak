@@ -17,9 +17,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Lab404\Impersonate\Models\Impersonate;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
+use Laravel\Passport\RefreshToken;
+use Laravel\Passport\Token;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, OAuthenticatable
 {
+    use HasApiTokens;
     use HasFactory;
     use HasAdvancedFilter;
     use SoftDeletes;
@@ -27,6 +33,11 @@ class User extends Authenticatable implements FilamentUser
     use Impersonate;
 
     public $table = 'users';
+
+    /**
+     * @var array<int, string>|null
+     */
+    protected ?array $permissionTitlesCache = null;
 
     public $orderable = [
         'id',
@@ -126,6 +137,51 @@ class User extends Authenticatable implements FilamentUser
             ->where('seen', 0)->get();
     }
 
+
+    public function mcpAccess(): HasOne
+    {
+        return $this->hasOne(McpAccess::class);
+    }
+
+    public function hasMcpAccess(): bool
+    {
+        return (bool) $this->mcpAccess?->is_enabled;
+    }
+
+    /**
+     * Revoke every OAuth access and refresh token issued to this user's AI clients.
+     */
+    public function revokeOAuthTokens(): void
+    {
+        $tokenIds = Token::query()->where('user_id', $this->id)->pluck('id');
+
+        Token::query()->whereKey($tokenIds)->update(['revoked' => true]);
+        RefreshToken::query()->whereIn('access_token_id', $tokenIds)->update(['revoked' => true]);
+    }
+
+    /**
+     * Determine whether any of the user's roles grants the given permission title.
+     */
+    public function hasPermission(string $permission): bool
+    {
+        return in_array($permission, $this->permissionTitles(), true);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function permissionTitles(): array
+    {
+        return $this->permissionTitlesCache ??= $this->roles()
+            ->with('permissions:id,title')
+            ->get()
+            ->pluck('permissions')
+            ->flatten()
+            ->pluck('title')
+            ->unique()
+            ->values()
+            ->all();
+    }
 
     public function canAccessPanel(Panel $panel): bool
     {

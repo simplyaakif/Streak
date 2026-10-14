@@ -7,6 +7,7 @@ use App\Support\HasAdvancedFilter;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\MediaLibrary\HasMedia;
@@ -49,6 +50,11 @@ class Course extends Model implements HasMedia
         'updated_at',
         'deleted_at',
     ];
+
+    public function batches(): HasMany
+    {
+        return $this->hasMany(Batch::class);
+    }
 
     public function variations()
     {
