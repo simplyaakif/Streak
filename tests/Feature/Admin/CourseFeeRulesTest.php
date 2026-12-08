@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Livewire\Admin\Filament\Course\CourseCreate as AdminCourseCreate;
+use App\Livewire\Admin\Filament\Course\CourseIndex;
 use App\Livewire\Admin\Filament\Student\Batch\BatchIndex;
 use App\Livewire\Admin\Filament\Student\StudentEdit;
 use App\Livewire\Admin\Finance\RecoveryTable;
@@ -286,5 +288,34 @@ class CourseFeeRulesTest extends TestCase
             ->assertHasErrors('newRecoveries');
 
         $this->assertEquals(20000, $recovery->fresh()->amount);
+    }
+
+    public function test_admin_course_screens_set_the_fee_rules(): void
+    {
+        Livewire::test(AdminCourseCreate::class)
+            ->fillForm([
+                'title' => 'Spoken English',
+                'price' => 18000,
+                'duration' => '2 Months',
+                'allow_installments' => false,
+                'allow_discount' => false,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $course = Course::query()->where('title', 'Spoken English')->firstOrFail();
+        $this->assertFalse($course->allowsInstallments());
+        $this->assertFalse($course->allowsDiscount());
+
+        Livewire::test(CourseIndex::class)
+            ->assertTableColumnExists('allow_installments')
+            ->mountAction(TestAction::make('edit')->table($course))
+            ->assertSchemaStateSet(['allow_installments' => false, 'allow_discount' => false])
+            ->fillForm(['allow_installments' => true])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($course->fresh()->allowsInstallments());
+        $this->assertFalse($course->fresh()->allowsDiscount());
     }
 }

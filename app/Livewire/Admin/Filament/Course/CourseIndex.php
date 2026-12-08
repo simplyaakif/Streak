@@ -9,6 +9,9 @@ use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
@@ -52,6 +55,12 @@ class CourseIndex extends Component implements HasForms, HasTable, HasActions
                     ->badge()
                     ->color('gray')
                     ->sortable(),
+                IconColumn::make('allow_installments')
+                    ->label('Installments')
+                    ->boolean(),
+                IconColumn::make('allow_discount')
+                    ->label('Discount')
+                    ->boolean(),
                 TextColumn::make('created_at')
                     ->date('d-M-Y')
                     ->sortable()
@@ -60,6 +69,8 @@ class CourseIndex extends Component implements HasForms, HasTable, HasActions
             ->defaultSort('created_at', 'desc')
             ->filters([
                 TrashedFilter::make(),
+                TernaryFilter::make('allow_installments')->label('Allows installments'),
+                TernaryFilter::make('allow_discount')->label('Allows discount'),
                 SelectFilter::make('duration')
                     ->options(fn (): array => Course::query()->distinct()->pluck('duration', 'duration')->toArray()),
                 Filter::make('created_at')
@@ -87,6 +98,8 @@ class CourseIndex extends Component implements HasForms, HasTable, HasActions
                         'description' => $record->description,
                         'price'       => $record->price,
                         'duration'    => $record->duration,
+                        'allow_installments' => $record->allowsInstallments(),
+                        'allow_discount'     => $record->allowsDiscount(),
                     ]))
                     ->schema([
                         Grid::make(2)->schema([
@@ -103,6 +116,12 @@ class CourseIndex extends Component implements HasForms, HasTable, HasActions
                                 ->prefix('PKR'),
                             TextInput::make('duration')
                                 ->required(),
+                            Toggle::make('allow_installments')
+                                ->label('Allow installments')
+                                ->helperText('When off, the fee is a single payment and no further recoveries can be added.'),
+                            Toggle::make('allow_discount')
+                                ->label('Allow discount')
+                                ->helperText('When off, staff cannot change the course fee on an admission.'),
                             SpatieMediaLibraryFileUpload::make('featured_image')
                                 ->collection('course_featured_image')
                                 ->label('Featured Image')
@@ -116,6 +135,8 @@ class CourseIndex extends Component implements HasForms, HasTable, HasActions
                         $record->description = $data['description'] ?? null;
                         $record->price       = $data['price'];
                         $record->duration    = $data['duration'];
+                        $record->allow_installments = $data['allow_installments'] ?? true;
+                        $record->allow_discount     = $data['allow_discount'] ?? true;
                         $record->save();
 
                         Notification::make()
