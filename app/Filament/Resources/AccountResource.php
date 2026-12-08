@@ -2,6 +2,15 @@
 
 namespace App\Filament\Resources;
 
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\EditAction;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Actions\Action;
+use Filament\Support\Icons\Heroicon;
+
 use Filament\Schemas\Schema;
 use App\Filament\Resources\AccountResource\Pages\ListAccounts;
 use App\Filament\Resources\AccountResource\Pages\CreateAccount;
@@ -67,24 +76,46 @@ class AccountResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('title')
-                ->searchable()
-                ->sortable(),
-
-            BadgeColumn::make('type_human')
-                ->label('Type'),
-
-            TextColumn::make('account_number')
-                ->searchable(),
-
-            TextColumn::make('current_balance')
-                ->label('Current Balance')
-                ->prefix('PKR ')
-                ->numeric(decimalPlaces: 2),
-
-            BooleanColumn::make('is_active'),
-        ]);
+        return $table
+            ->columns([
+                TextColumn::make('title')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('type')
+                    ->label('Type')
+                    ->formatStateUsing(fn ($state): string => Account::TYPES[$state] ?? (string) $state)
+                    ->badge(),
+                TextColumn::make('account_number')
+                    ->searchable(),
+                TextColumn::make('amount')
+                    ->label('Opening Balance')
+                    ->prefix('PKR ')
+                    ->numeric(decimalPlaces: 2)
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('current_balance')
+                    ->label('Current Balance')
+                    ->prefix('PKR ')
+                    ->numeric(decimalPlaces: 2),
+                IconColumn::make('is_active')
+                    ->label('Active')
+                    ->boolean(),
+            ])
+            ->filters([
+                SelectFilter::make('type')->options(Account::TYPES),
+                TernaryFilter::make('is_active')->label('Active'),
+            ])
+            ->recordActions([
+                Action::make('ledger')
+                    ->icon(Heroicon::OutlinedBookOpen)
+                    ->color('gray')
+                    ->url(fn (Account $record): string => JournalEntryResource::getUrl('index', ['filters' => ['account' => ['value' => $record->id]]])),
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                ]),
+            ]);
     }
 
     public static function getPages(): array

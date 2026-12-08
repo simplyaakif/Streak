@@ -18,7 +18,7 @@ class Edit extends Component
     {
         $this->course           = $course;
         $this->mediaCollections = [
-            'course_featured_image' => $course->featured_image,
+            'course_featured_image' => $course->featured_image->toArray(),
         ];
     }
 
@@ -74,6 +74,12 @@ class Edit extends Component
             'course.description' => [
                 'string',
                 'nullable',
+            ],
+            'course.allow_installments' => [
+                'boolean',
+            ],
+            'course.allow_discount' => [
+                'boolean',
             ],
         ];
     }

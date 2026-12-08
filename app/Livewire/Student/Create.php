@@ -5,10 +5,12 @@
     use App\Mail\StudentUserDetailsMail;
     use App\Models\Account;
     use App\Models\Batch;
+    use App\Models\Course;
     use App\Models\Recovery;
     use App\Models\Student;
     use App\Models\User;
     use App\Notifications\StudentAdmissionNotification;
+    use App\Support\Admissions\CourseFeePolicy;
     use Illuminate\Support\Facades\DB;
     use Illuminate\Support\Facades\Hash;
     use Illuminate\Support\Str;
@@ -47,6 +49,9 @@
             $course                  = Batch::find($this->selectBoxBatchId)->course;
             $this->selectedBatches[] = [
                 'batch'        => $batch,
+                'course_price'       => $course->price,
+                'allow_installments' => $course->allowsInstallments(),
+                'allow_discount'     => $course->allowsDiscount(),
                 'total_fee'    => $course->price,
                 'sessions'     => [
                     'session_start_date' => now()->format('Y-m-d'),
@@ -76,6 +81,12 @@
 
         public function addInstallment($activeBatch_id)
         {
+            if(! ($this->selectedBatches[$activeBatch_id]['allow_installments'] ?? true)) {
+                $this->addError("selectedBatches.{$activeBatch_id}.installments", 'This course does not allow installments.');
+
+                return;
+            }
+
             $installmentNumber                                        = count($this->selectedBatches[$activeBatch_id]['installments']);
             $this->selectedBatches[$activeBatch_id]['installments'][] = [
                 'installment_amount'             => 0,
@@ -89,9 +100,29 @@
 
         public function removeInstallment($activeBatch_id, $installment_id)
         {
+            if(count($this->selectedBatches[$activeBatch_id]['installments']) <= 1) {
+                return;
+            }
+
             unset($this->selectedBatches[$activeBatch_id]['installments'][$installment_id]);
             $this->selectedBatches[$activeBatch_id]['installments']
                 = array_values($this->selectedBatches[$activeBatch_id]['installments']);
+        }
+
+        /**
+         * Keeps locked fee fields at the values the course allows.
+         */
+        public function updatedSelectedBatches(): void
+        {
+            foreach($this->selectedBatches as $key => $admission) {
+                if(! ($admission['allow_discount'] ?? true)) {
+                    $this->selectedBatches[$key]['total_fee'] = $admission['course_price'];
+                }
+
+                if(! ($admission['allow_installments'] ?? true) && isset($admission['installments'][0])) {
+                    $this->selectedBatches[$key]['installments'][0]['installment_amount'] = $this->selectedBatches[$key]['total_fee'];
+                }
+            }
         }
 
         public function mount(Student $student)
@@ -119,6 +150,10 @@
         {
 //            Check if the batches are there
             $this->validate();
+
+            if(! $this->feeScheduleFollowsCourseRules()) {
+                return null;
+            }
 
 //        Create User with Student Role if Email Address Exists
             $randomPassword = Str::random(8);
@@ -222,6 +257,33 @@
 
 
             return redirect()->route('admin.students.index');
+        }
+
+        /**
+         * Checks every selected batch against its course's installment and discount rules,
+         * reading the rules from the database rather than the component state.
+         */
+        protected function feeScheduleFollowsCourseRules(): bool
+        {
+            $passes = true;
+
+            foreach($this->selectedBatches as $key => $admission) {
+                $course = Course::query()->find($admission['batch']['course_id'] ?? null);
+
+                if(! $course) {
+                    continue;
+                }
+
+                $amounts    = array_column($admission['installments'], 'installment_amount');
+                $violations = CourseFeePolicy::violations($course, $amounts, CourseFeePolicy::coursePrice($course));
+
+                foreach($violations as $violation) {
+                    $this->addError("selectedBatches.{$key}.installments", $violation);
+                    $passes = false;
+                }
+            }
+
+            return $passes;
         }
 
         public function addMedia($media): void

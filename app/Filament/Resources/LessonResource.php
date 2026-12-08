@@ -2,6 +2,15 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Support\TableFilters;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\EditAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+
 use Filament\Schemas\Schema;
 use App\Filament\Resources\LessonResource\Pages\ListLessons;
 use App\Filament\Resources\LessonResource\Pages\CreateLesson;
@@ -52,19 +61,33 @@ class LessonResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('title')->searchable()->sortable(),
-
-            TextColumn::make('short_description'),
-
-            TextColumn::make('date')->date(),
-
-            TextColumn::make('user.name')->searchable()->sortable(),
-
-            TextColumn::make('batch.title')->searchable()->sortable(),
-
-            TextColumn::make('created_at')->dateTime()->sortable(),
-        ]);
+        return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['user', 'batch']))
+            ->columns([
+                TextColumn::make('title')->searchable()->sortable(),
+                TextColumn::make('short_description')->limit(50)->searchable()->toggleable(),
+                TextColumn::make('date')->date()->sortable(),
+                TextColumn::make('user.name')->label('Instructor')->searchable()->sortable(),
+                TextColumn::make('batch.title')->searchable()->sortable(),
+                TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->defaultSort('date', 'desc')
+            ->filters([
+                SelectFilter::make('batch_id')->label('Batch')->relationship('batch', 'title')->multiple()->searchable()->preload(),
+                SelectFilter::make('user_id')->label('Instructor')->relationship('user', 'name')->searchable()->preload(),
+                TableFilters::dateRange('date', 'Lesson date'),
+            ], FiltersLayout::AboveContentCollapsible)
+            ->filtersFormColumns(3)
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
     }
 
     public static function getPages(): array

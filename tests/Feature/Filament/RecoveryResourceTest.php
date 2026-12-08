@@ -4,6 +4,9 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\RecoveryResource\Pages\EditRecovery;
 use App\Models\Account;
+use App\Models\Batch;
+use App\Models\Course;
+use App\Models\Student;
 use App\Models\BatchStudent;
 use App\Models\Recovery;
 use App\Models\User;
@@ -21,9 +24,13 @@ class RecoveryResourceTest extends TestCase
 
         $account = Account::factory()->create(['amount' => 0]);
 
+        $course = Course::factory()->create();
+        $batch = Batch::factory()->create(['course_id' => $course->id]);
+        $student = Student::factory()->create();
+
         $batchStudent = new BatchStudent();
-        $batchStudent->batch_id = 1;
-        $batchStudent->student_id = 1;
+        $batchStudent->batch_id = $batch->id;
+        $batchStudent->student_id = $student->id;
         $batchStudent->session_start_date = now();
         $batchStudent->session_end_date = now()->addMonths(6);
         $batchStudent->batch_status = 1;
@@ -32,12 +39,12 @@ class RecoveryResourceTest extends TestCase
 
         $recovery = Recovery::create([
             'batch_student_id' => $batchStudent->id,
-            'batch_id' => 1,
-            'student_id' => 1,
+            'batch_id' => $batch->id,
+            'student_id' => $student->id,
             'amount' => 3000,
             'due_date' => now(),
             'is_paid' => false,
-            'course_id' => 1,
+            'course_id' => $course->id,
         ]);
 
         Livewire::test(EditRecovery::class, ['record' => $recovery->getRouteKey()])

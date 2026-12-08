@@ -2,6 +2,23 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Support\TableFilters;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Columns\Summarizers\Sum;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+use App\Models\Account;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\TernaryFilter;
+
 use Filament\Schemas\Schema;
 use App\Filament\Resources\ExpenseResource\Pages\ListExpenses;
 use App\Filament\Resources\ExpenseResource\Pages\CreateExpense;
@@ -69,27 +86,76 @@ class ExpenseResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('type'),
+        return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['employee', 'vendor', 'account']))
+            ->columns([
+                TextColumn::make('type')
+                    ->formatStateUsing(fn ($state): string => Expense::types[$state] ?? (string) $state)
+                    ->badge()
+                    ->color('gray'),
+                TextColumn::make('amount')
+                    ->prefix('PKR ')
+                    ->numeric(decimalPlaces: 2)
+                    ->sortable()
+                    ->summarize(Sum::make()->label('Total')->prefix('PKR ')),
+                IconColumn::make('is_paid')
+                    ->label('Paid')
+                    ->boolean()
+                    ->sortable(),
+                TextColumn::make('paid_on')->date()->sortable(),
+                TextColumn::make('due_date')
+                    ->date()
+                    ->sortable()
+                    ->color(fn (Expense $record): ?string => ! $record->is_paid && $record->due_date && $record->due_date < now()->toDateString() ? 'danger' : null),
+                TextColumn::make('employee.name')->label('Paid By')->searchable()->sortable()->toggleable(),
+                TextColumn::make('paid_to')->searchable()->toggleable(),
+                TextColumn::make('vendor.name')->searchable()->sortable()->toggleable(),
+                TextColumn::make('account.title')->label('Paid From')->toggleable(),
+                TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->defaultSort('created_at', 'desc')
+            ->filters([
+                TernaryFilter::make('is_paid')->label('Paid'),
+                SelectFilter::make('type')->multiple()->options(Expense::types),
+                SelectFilter::make('vendor_id')->label('Vendor')->relationship('vendor', 'name')->searchable()->preload(),
+                SelectFilter::make('paid_by')->label('Paid By')->relationship('employee', 'name')->searchable()->preload(),
+                SelectFilter::make('account_id')->label('Paid From')->relationship('account', 'title'),
+                Filter::make('overdue')
+                    ->label('Overdue only')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->where('is_paid', 0)->whereDate('due_date', '<', now())),
+                TableFilters::dateRange('paid_on', 'Paid'),
+                TableFilters::dateRange('due_date', 'Due'),
+            ], FiltersLayout::AboveContentCollapsible)
+            ->filtersFormColumns(4)
+            ->recordActions([
+                Action::make('pay_now')
+                    ->label('Pay now')
+                    ->icon(Heroicon::OutlinedBanknotes)
+                    ->color('success')
+                    ->visible(fn (Expense $record): bool => ! $record->is_paid)
+                    ->fillForm(fn (Expense $record): array => ['paid_on' => now()->toDateString(), 'account_id' => $record->account_id])
+                    ->schema([
+                        Select::make('account_id')
+                            ->label('Paid From')
+                            ->options(fn (): array => Account::query()->where('is_active', true)->pluck('title', 'id')->all())
+                            ->required(),
+                        DatePicker::make('paid_on')->required(),
+                    ])
+                    ->action(function (Expense $record, array $data): void {
+                        $record->update([...$data, 'is_paid' => true]);
 
-            TextColumn::make('amount')
-                ->prefix('PKR ')
-                ->numeric(decimalPlaces: 2),
-
-            BooleanColumn::make('is_paid'),
-
-            TextColumn::make('paid_on')->date(),
-
-            TextColumn::make('employee.name')->searchable()->sortable(),
-
-            TextColumn::make('paid_to'),
-
-            TextColumn::make('vendor.name')->searchable()->sortable(),
-
-            TextColumn::make('account.title')->label('Paid From'),
-
-            TextColumn::make('due_date')->date(),
-        ]);
+                        Notification::make()->title('Expense paid')->success()->send();
+                    }),
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
     }
 
     public static function getPages(): array

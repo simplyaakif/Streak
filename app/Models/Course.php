@@ -43,6 +43,13 @@ class Course extends Model implements HasMedia
     protected $fillable = [
         'title',
         'description',
+        'allow_installments',
+        'allow_discount',
+    ];
+
+    protected $attributes = [
+        'allow_installments' => true,
+        'allow_discount' => true,
     ];
 
     protected $dates = [
@@ -50,6 +57,24 @@ class Course extends Model implements HasMedia
         'updated_at',
         'deleted_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'allow_installments' => 'boolean',
+            'allow_discount' => 'boolean',
+        ];
+    }
+
+    public function allowsInstallments(): bool
+    {
+        return (bool) $this->allow_installments;
+    }
+
+    public function allowsDiscount(): bool
+    {
+        return (bool) $this->allow_discount;
+    }
 
     public function batches(): HasMany
     {

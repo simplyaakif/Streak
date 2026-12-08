@@ -67,6 +67,12 @@ class Create extends Component
                 'string',
                 'nullable',
             ],
+            'course.allow_installments' => [
+                'boolean',
+            ],
+            'course.allow_discount' => [
+                'boolean',
+            ],
             'course.price' => [
                 'numeric',
                 'required',

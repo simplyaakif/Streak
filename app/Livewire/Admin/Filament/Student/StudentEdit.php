@@ -9,6 +9,7 @@
     use Filament\Schemas\Components\Section;
     use Filament\Schemas\Components\Grid;
     use App\Models\Batch;
+    use App\Models\Course;
     use App\Models\BatchStudent;
     use App\Models\Recovery;
     use App\Models\Student;
@@ -20,6 +21,9 @@
     use Filament\Forms\Concerns\InteractsWithForms;
     use Filament\Forms\Contracts\HasForms;
     use Filament\Notifications\Notification;
+    use Filament\Schemas\Components\Utilities\Get;
+    use Filament\Schemas\Components\Utilities\Set;
+    use App\Support\Admissions\CourseFeePolicy;
     use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
     use Filament\Tables\Columns\TextColumn;
     use Filament\Tables\Concerns\InteractsWithTable;
@@ -116,6 +120,18 @@
                             ->label('Batch')
                         ->options(Batch::all()->pluck('title','id'))
                         ->required()
+                        ->live()
+                        ->afterStateUpdated(function (?string $state, Set $set): void {
+                            $course = $this->courseForBatch($state);
+
+                            if ($course) {
+                                $set('recoveries', [[
+                                    'amount' => $course->price,
+                                    'due_date' => now()->addDay()->format('Y-m-d'),
+                                ]]);
+                            }
+                        })
+                        ->helperText(fn (Get $get): ?string => $this->feeRulesHint($this->courseForBatch($get('batch_id'))))
                         ->columnSpan(2),
                     DatePicker::make('session_start_date')
                     ->required(),
@@ -124,16 +140,40 @@
                         Repeater::make('recoveries')
                             ->label('Installments/Recoveries')
                         ->schema([
-                                     TextInput::make('amount')->required(),
+                                     TextInput::make('amount')
+                                         ->required()
+                                         ->numeric()
+                                         ->disabled(function (Get $get): bool {
+                                             $course = $this->courseForBatch($get('../../batch_id'));
+
+                                             return $course !== null && ! $course->allowsDiscount() && ! $course->allowsInstallments();
+                                         })
+                                         ->dehydrated(),
                                      DatePicker::make('due_date')->required(),
                                  ])
                             ->columnSpan(2)
                             ->columns(2)
-                            ->minItems(1),
+                            ->minItems(1)
+                            ->maxItems(fn (Get $get): ?int => $this->courseForBatch($get('batch_id'))?->allowsInstallments() === false ? 1 : null),
                              ]),
 
                 ])
-                ->action(function (Student $record, $data){
+                ->action(function (Student $record, $data, Action $action){
+                    $course = $this->courseForBatch($data['batch_id']);
+                    $violations = $course
+                        ? CourseFeePolicy::violations($course, array_column($data['recoveries'], 'amount'), CourseFeePolicy::coursePrice($course))
+                        : [];
+
+                    if ($violations !== []) {
+                        Notification::make()
+                            ->title('Fee schedule not allowed')
+                            ->body(implode(' ', $violations))
+                            ->danger()
+                            ->send();
+
+                        $action->halt();
+                    }
+
                     $batch_student = BatchStudent::create([
                         'student_id' => $record->id,
                         'batch_id' => $data['batch_id'],
@@ -181,5 +221,28 @@
         public function render()
         {
             return view('livewire.admin.filament.student.student-edit');
+        }
+
+        protected function courseForBatch(int|string|null $batchId): ?Course
+        {
+            if (blank($batchId)) {
+                return null;
+            }
+
+            return Batch::query()->with('course')->find($batchId)?->course;
+        }
+
+        protected function feeRulesHint(?Course $course): ?string
+        {
+            if (! $course) {
+                return null;
+            }
+
+            $rules = array_filter([
+                $course->allowsInstallments() ? null : 'single payment only (no installments)',
+                $course->allowsDiscount() ? null : 'no discount: installments must total Rs '.number_format((float) $course->price),
+            ]);
+
+            return $rules === [] ? null : 'Course fee rules: '.implode('; ', $rules).'.';
         }
     }

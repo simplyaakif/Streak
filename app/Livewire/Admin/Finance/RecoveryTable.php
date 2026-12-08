@@ -4,6 +4,7 @@
 
     use App\Models\Account;
     use App\Models\Recovery;
+    use App\Support\Admissions\CourseFeePolicy;
     use Livewire\Component;
 
     class RecoveryTable extends Component {
@@ -31,6 +32,14 @@
 
         public function addInstallment()
         {
+            $course = $this->editRecovery->course;
+
+            if($course && ! $course->allowsInstallments() && count($this->newRecoveries) + $this->paidRecoveriesCount() >= 1) {
+                $this->addError('newRecoveries', "{$course->title} does not allow installments: the fee must be scheduled as a single payment.");
+
+                return;
+            }
+
             $amountRemaining = collect($this->oldRecoveries)->sum('amount') - collect($this->newRecoveries)->sum('amount') ;
             $this->remainingAmount = $amountRemaining;
             $installment_count = count($this->newRecoveries);
@@ -52,6 +61,25 @@
 
         public function updateNewRecoveries()
         {
+            $course = $this->editRecovery->course;
+
+            if($course) {
+                $violations = CourseFeePolicy::violations(
+                    $course,
+                    array_column($this->newRecoveries, 'amount'),
+                    (float) collect($this->oldRecoveries)->sum('amount'),
+                    $this->paidRecoveriesCount(),
+                );
+
+                if($violations !== []) {
+                    foreach($violations as $violation) {
+                        $this->addError('newRecoveries', $violation);
+                    }
+
+                    return;
+                }
+            }
+
 //            dd($this->newRecoveries);
            $deleted = Recovery::
                 where('batch_id',$this->editRecovery->batch_id)
@@ -68,6 +96,13 @@
            $this->redirectRoute('admin.recovery.received');
 
 
+        }
+
+        protected function paidRecoveriesCount(): int
+        {
+            return Recovery::where('batch_student_id', $this->editRecovery->batch_student_id)
+                ->where('is_paid', true)
+                ->count();
         }
 
         public function showModal(Recovery $recovery){

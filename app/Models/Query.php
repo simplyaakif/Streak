@@ -155,6 +155,11 @@
                                                                     ])->withTimestamps();
         }
 
+        public function staff(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+        {
+            return $this->belongsTo(User::class, 'staff_user_id');
+        }
+
         public function courses()
         {
             return $this->belongsToMany(Course::class)->withTimestamps();

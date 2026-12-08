@@ -13,6 +13,24 @@ class StudentPresenter
     /**
      * @return array<string, mixed>
      */
+    public static function profile(Student $student): array
+    {
+        return [
+            'id' => $student->id,
+            'name' => $student->name,
+            'father_name' => $student->father_name,
+            'gender' => $student->gender,
+            'nationality' => $student->nationality,
+            'date_of_birth' => $student->date_of_birth,
+            'cnic_passport' => $student->cnic_passport,
+            'mobile' => $student->mobile,
+            'email' => $student->email,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public static function summary(Student $student): array
     {
         return [

@@ -2,8 +2,17 @@
 
 namespace App\Filament\Resources;
 
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Tables\Filters\TernaryFilter;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -40,6 +49,14 @@ class CourseResource extends Resource
                 TextInput::make('price')
                     ->numeric(),
                 TextInput::make('duration'),
+                Toggle::make('allow_installments')
+                    ->label('Allow installments')
+                    ->helperText('When off, the fee is collected as a single payment.')
+                    ->default(true),
+                Toggle::make('allow_discount')
+                    ->label('Allow discount')
+                    ->helperText('When off, staff cannot change the course fee on an admission.')
+                    ->default(true),
             ]);
     }
 
@@ -59,6 +76,12 @@ class CourseResource extends Resource
                     ->badge()
                     ->color('gray')
                     ->sortable(),
+                IconColumn::make('allow_installments')
+                    ->label('Installments')
+                    ->boolean(),
+                IconColumn::make('allow_discount')
+                    ->label('Discount')
+                    ->boolean(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable(),
@@ -66,6 +89,8 @@ class CourseResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->filters([
                 TrashedFilter::make(),
+                TernaryFilter::make('allow_installments')->label('Allows installments'),
+                TernaryFilter::make('allow_discount')->label('Allows discount'),
                 SelectFilter::make('duration')
                     ->options(fn (): array => Course::query()->distinct()->pluck('duration', 'duration')->toArray()),
                 Filter::make('created_at')
@@ -82,9 +107,15 @@ class CourseResource extends Resource
             ->filtersFormColumns(3)
             ->recordActions([
                 EditAction::make(),
+                DeleteAction::make(),
+                RestoreAction::make(),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make(),
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                    DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                ]),
             ]);
     }
 

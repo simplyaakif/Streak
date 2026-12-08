@@ -2,6 +2,16 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Support\TableFilters;
+use Filament\Actions\BulkActionGroup;
+use Filament\Tables\Filters\SelectFilter;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+use App\Models\Account;
+use App\Models\Expense;
+use App\Models\Income;
+use App\Models\Recovery;
+use App\Models\Transfer;
+
 use Filament\Schemas\Schema;
 use App\Filament\Resources\JournalEntryResource\Pages\ListJournalEntries;
 use App\Filament\Resources\JournalEntryResource\Pages;
@@ -51,21 +61,42 @@ class JournalEntryResource extends Resource
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with('lines.account', 'sourceable'))
             ->columns([
-                TextColumn::make('entry_date')->date(),
-
-                TextColumn::make('description'),
-
+                TextColumn::make('entry_date')->date()->sortable(),
+                TextColumn::make('description')->searchable()->wrap(),
                 TextColumn::make('sourceable_type')
                     ->label('Source')
-                    ->formatStateUsing(fn (?string $state): string => $state ? class_basename($state) : 'Manual'),
-
+                    ->formatStateUsing(fn (?string $state): string => $state ? class_basename($state) : 'Manual')
+                    ->badge(),
                 TextColumn::make('lines')
                     ->label('Movements')
                     ->getStateUsing(fn (JournalEntry $record): string => $record->lines
                         ->map(fn ($line): string => $line->account->title.': '.($line->amount >= 0 ? '+' : '').number_format((float) $line->amount, 2))
                         ->implode(' | ')),
             ])
-            ->defaultSort('entry_date', 'desc');
+            ->defaultSort('entry_date', 'desc')
+            ->filters([
+                SelectFilter::make('account')
+                    ->label('Account')
+                    ->options(fn (): array => Account::query()->pluck('title', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, $account): Builder => $query->whereHas('lines', fn (Builder $query): Builder => $query->where('account_id', $account)),
+                    )),
+                SelectFilter::make('sourceable_type')
+                    ->label('Source')
+                    ->options([
+                        Recovery::class => 'Recovery',
+                        Income::class => 'Income',
+                        Expense::class => 'Expense',
+                        Transfer::class => 'Transfer',
+                    ]),
+                TableFilters::dateRange('entry_date', 'Entry'),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                ]),
+            ]);
     }
 
     public static function getPages(): array

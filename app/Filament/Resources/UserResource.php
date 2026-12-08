@@ -2,6 +2,16 @@
 
 namespace App\Filament\Resources;
 
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\TextInput;
@@ -60,6 +70,7 @@ class UserResource extends Resource
             ->columns([
                 TextColumn::make('name')->searchable(),
                 TextColumn::make('email')->searchable(),
+                TextColumn::make('roles.title')->label('Roles')->badge(),
                 TextColumn::make('email_verified_at')
                     ->dateTime()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -76,13 +87,28 @@ class UserResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
+                TernaryFilter::make('is_staff')->label('Staff'),
+                TernaryFilter::make('is_super')->label('Super admin'),
+                TernaryFilter::make('active_status')->label('Active'),
+                SelectFilter::make('roles')->relationship('roles', 'title')->multiple()->preload(),
                 TrashedFilter::make(),
             ])
             ->recordActions([
+                Action::make('impersonate')
+                    ->icon(Heroicon::OutlinedUserCircle)
+                    ->color('gray')
+                    ->visible(fn (User $record): bool => $record->isNot(auth()->user()) && (bool) auth()->user()?->canImpersonate())
+                    ->url(fn (User $record): string => route('impersonate', $record->id)),
                 EditAction::make(),
+                DeleteAction::make(),
+                RestoreAction::make(),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make(),
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                    DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                ]),
             ]);
     }
 
