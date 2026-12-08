@@ -2,6 +2,31 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\Academics\CreateBatchTool;
+use App\Mcp\Tools\Academics\CreateCourseTool;
+use App\Mcp\Tools\Academics\CreateLessonTool;
+use App\Mcp\Tools\Academics\ListEnrollmentsTool;
+use App\Mcp\Tools\Academics\UpdateBatchTool;
+use App\Mcp\Tools\Academics\UpdateCourseTool;
+use App\Mcp\Tools\Academics\UpdateLessonTool;
+use App\Mcp\Tools\Finance\CreateAccountTool;
+use App\Mcp\Tools\Finance\CreateRecoveryTool;
+use App\Mcp\Tools\Finance\CreateTransferTool;
+use App\Mcp\Tools\Finance\ListJournalEntriesTool;
+use App\Mcp\Tools\Finance\ListTransfersTool;
+use App\Mcp\Tools\Finance\UpdateAccountTool;
+use App\Mcp\Tools\Finance\UpdateExpenseTool;
+use App\Mcp\Tools\Finance\UpdateIncomeTool;
+use App\Mcp\Tools\Finance\UpdateRecoveryTool;
+use App\Mcp\Tools\Queries\UpdateQueryTool;
+use App\Mcp\Tools\Registrations\ListWhatsappResponsesTool;
+use App\Mcp\Tools\Registrations\SaveWhatsappResponseTool;
+use App\Mcp\Tools\Staff\ListRolesTool;
+use App\Mcp\Tools\Staff\ListUsersTool;
+use App\Mcp\Tools\Students\CreateStudentTool;
+use App\Mcp\Tools\Students\EnrollStudentTool;
+use App\Mcp\Tools\Students\UpdateEnrollmentTool;
+use App\Mcp\Tools\Students\UpdateStudentTool;
 use App\Mcp\Tools\Academics\GetAttendanceTool;
 use App\Mcp\Tools\Academics\ListBatchesTool;
 use App\Mcp\Tools\Academics\ListCertificatesTool;
@@ -50,6 +75,8 @@ Guidelines:
 - You only see tools your role permits. Call who-am-i if unsure.
 - Look up ids with list/search tools instead of guessing.
 - Before any tool that records money or changes data, state exactly what you will do and get the user's confirmation.
+- Update tools only change the fields you pass; leave out anything that should stay the same.
+- Deleting records and managing users, roles or permissions can only be done in the admin panel.
 - Student and lead data is personal; only share it with the person you are assisting.
 MARKDOWN)]
 class PortalServer extends Server
@@ -67,30 +94,55 @@ class PortalServer extends Server
         ListQueryStatusesTool::class,
         CreateQueryTool::class,
         AddQueryFollowUpTool::class,
+        UpdateQueryTool::class,
 
         ListOnlineRegistrationsTool::class,
         UpdateOnlineRegistrationStatusTool::class,
+        ListWhatsappResponsesTool::class,
+        SaveWhatsappResponseTool::class,
 
         SearchStudentsTool::class,
         GetStudentTool::class,
+        CreateStudentTool::class,
+        UpdateStudentTool::class,
+        EnrollStudentTool::class,
+        UpdateEnrollmentTool::class,
 
         ListCoursesTool::class,
         ListBatchesTool::class,
         GetAttendanceTool::class,
         ListLessonsTool::class,
         ListCertificatesTool::class,
+        ListEnrollmentsTool::class,
+        CreateCourseTool::class,
+        UpdateCourseTool::class,
+        CreateBatchTool::class,
+        UpdateBatchTool::class,
+        CreateLessonTool::class,
+        UpdateLessonTool::class,
 
         ListRecoveriesTool::class,
         RecordRecoveryPaymentTool::class,
+        CreateRecoveryTool::class,
+        UpdateRecoveryTool::class,
         ListAccountsTool::class,
+        CreateAccountTool::class,
+        UpdateAccountTool::class,
+        ListTransfersTool::class,
+        CreateTransferTool::class,
+        ListJournalEntriesTool::class,
         ListExpensesTool::class,
         CreateExpenseTool::class,
+        UpdateExpenseTool::class,
         ListIncomesTool::class,
         CreateIncomeTool::class,
+        UpdateIncomeTool::class,
         GetFinancialReportTool::class,
 
         ListEmployeesTool::class,
         ListTasksTool::class,
+        ListUsersTool::class,
+        ListRolesTool::class,
     ];
 
     protected array $tools = self::TOOLS;

@@ -2,6 +2,17 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Support\TableFilters;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Columns\Summarizers\Sum;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+use Illuminate\Database\Eloquent\Builder;
+
 use Filament\Schemas\Schema;
 use App\Filament\Resources\IncomeResource\Pages\ListIncomes;
 use App\Filament\Resources\IncomeResource\Pages\CreateIncome;
@@ -68,22 +79,42 @@ class IncomeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['account', 'user']))
             ->columns([
-                TextColumn::make('income_type')->label('Type'),
-
+                TextColumn::make('type')
+                    ->label('Type')
+                    ->formatStateUsing(fn ($state): string => Income::Types[$state] ?? (string) $state)
+                    ->badge()
+                    ->color('gray'),
                 TextColumn::make('amount')
                     ->prefix('PKR ')
-                    ->numeric(decimalPlaces: 2),
-
-                TextColumn::make('paid_on')->date(),
-
-                TextColumn::make('paid_by')->label('Received From'),
-
+                    ->numeric(decimalPlaces: 2)
+                    ->sortable()
+                    ->summarize(Sum::make()->label('Total')->prefix('PKR ')),
+                TextColumn::make('paid_on')->date()->sortable(),
+                TextColumn::make('paid_by')->label('Received From')->searchable(),
                 TextColumn::make('account.title')->label('Received Into'),
-
-                TextColumn::make('user.name')->label('Recorded By'),
+                TextColumn::make('user.name')->label('Recorded By')->toggleable(),
+                TextColumn::make('remarks')->limit(40)->searchable()->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->defaultSort('paid_on', 'desc');
+            ->defaultSort('paid_on', 'desc')
+            ->filters([
+                SelectFilter::make('type')->multiple()->options(Income::Types),
+                SelectFilter::make('account_id')->label('Received Into')->relationship('account', 'title'),
+                SelectFilter::make('user_id')->label('Recorded By')->relationship('user', 'name')->searchable(),
+                TableFilters::dateRange('paid_on', 'Received'),
+            ], FiltersLayout::AboveContentCollapsible)
+            ->filtersFormColumns(4)
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
     }
 
     public static function getPages(): array

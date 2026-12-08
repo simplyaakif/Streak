@@ -87,6 +87,10 @@
                     </x-button>
                 </div>
 
+                @error('newRecoveries')
+                    <p class="mb-2 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+
                 @foreach($newRecoveries as $k=>$installment)
                 <div class="grid grid-cols-7 gap-2 items-center" wire:key="{{$k}}">
                     <label for="" class="col-span-3 text-xs">

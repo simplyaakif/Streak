@@ -153,7 +153,11 @@ border-cyan-600" type="button" wire:click="addBatch()">Add Batch</button>
                                     <div>
                                         <x-common.data-label class="text-xs" label="Course Fee" for=""/>
                                         <x-common.data-input-text
-            wire:model.live="selectedBatches.{{$key}}.total_fee" />
+            wire:model.live="selectedBatches.{{$key}}.total_fee"
+            :disabled="! ($individualBatch['allow_discount'] ?? true)" />
+                                        @unless($individualBatch['allow_discount'] ?? true)
+                                            <p class="mt-1 text-xs text-gray-500">Discount is not allowed for this course.</p>
+                                        @endunless
                                     </div>
                                     <div>
                                         <x-common.data-label class="text-xs" label="Course Start Date" for=""/>
@@ -183,12 +187,19 @@ border-cyan-600" type="button" wire:click="addBatch()">Add Batch</button>
                                     </div>
                                 </div>
                                 <div>
+                                    @error("selectedBatches.$key.installments")
+                                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                                    @enderror
+                                    @unless($individualBatch['allow_installments'] ?? true)
+                                        <p class="mt-2 text-xs text-gray-500">Installments are not allowed for this course: the fee is a single payment.</p>
+                                    @endunless
                                     @forelse($individualBatch['installments'] as $ikey=>$installment)
                                         <div>
                                             <div class="flex justify-between items-center">
                                                 <div>
                                                     {{$loop->iteration}}. Installment
                                                 </div>
+                                                @if($individualBatch['allow_installments'] ?? true)
                                                 <div>
                                                 <x-button.secondary class="text-xs p-2"
                                                     wire:click="addInstallment({{$key}})">
@@ -200,6 +211,7 @@ border-cyan-600" type="button" wire:click="addBatch()">Add Batch</button>
                                                     <x-icons.minus class="w-3 h-3 text-gray-700"/>
                                                 </x-button.secondary>
                                                 </div>
+                                                @endif
                                             </div>
                                             <div>
 
@@ -210,6 +222,7 @@ border-cyan-600" type="button" wire:click="addBatch()">Add Batch</button>
                                                 <x-common.data-label class="text-xs" label="Installment Amount" for=""/>
                                                 <x-common.data-input-text
 wire:model.live="selectedBatches.{{$key}}.installments.{{$ikey}}.installment_amount"
+:disabled="! ($individualBatch['allow_installments'] ?? true)"
                                                 />
                                             </div>
                                             <div class="col-span-2">

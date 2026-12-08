@@ -15,8 +15,20 @@
             return [
                 'title'       => $this->faker->word(),
                 'description' => $this->faker->text(),
+                'price'       => $this->faker->numberBetween(10, 100) * 1000,
+                'duration'    => $this->faker->randomElement(['1 Month', '2 Months', '3 Months']),
                 'created_at'  => Carbon::now(),
                 'updated_at'  => Carbon::now(),
             ];
+        }
+
+        public function withoutInstallments(): static
+        {
+            return $this->state(['allow_installments' => false]);
+        }
+
+        public function withoutDiscount(): static
+        {
+            return $this->state(['allow_discount' => false]);
         }
     }

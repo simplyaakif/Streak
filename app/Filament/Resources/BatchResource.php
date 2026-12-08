@@ -2,6 +2,19 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Support\TableFilters;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use pxlrbt\FilamentExcel\Actions\ExportBulkAction;
+
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -53,25 +66,50 @@ class BatchResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('course')->withCount('activeStudents'))
             ->columns([
                 TextColumn::make('title')->searchable()->sortable(),
-                ToggleColumn::make('is_sale_skip'),
                 TextColumn::make('course.title')->searchable()->sortable(),
-                TextColumn::make('limit'),
+                TextColumn::make('active_students_count')
+                    ->label('Active students')
+                    ->badge()
+                    ->sortable(),
+                TextColumn::make('limit')->sortable(),
                 TextColumn::make('time'),
-                TextColumn::make('session_duration'),
+                TextColumn::make('session_duration')->toggleable(),
+                ToggleColumn::make('is_sale_skip')->label('Sale skip'),
                 TextColumn::make('created_at')
                     ->dateTime()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->defaultSort('created_at', 'desc')
             ->filters([
+                SelectFilter::make('course_id')->label('Course')->relationship('course', 'title')->multiple()->preload()->searchable(),
+                TernaryFilter::make('is_sale_skip')->label('Sale skip (individual)'),
+                Filter::make('has_active_students')
+                    ->label('With active students')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereHas('activeStudents')),
+                TableFilters::dateRange('created_at', 'Created'),
                 TrashedFilter::make(),
-            ])
+            ], FiltersLayout::AboveContentCollapsible)
+            ->filtersFormColumns(3)
             ->recordActions([
+                Action::make('admissions')
+                    ->icon(Heroicon::OutlinedAcademicCap)
+                    ->color('gray')
+                    ->url(fn (Batch $record): string => BatchStudentResource::getUrl('index', ['filters' => ['batch_id' => ['values' => [$record->id]]]])),
                 EditAction::make(),
+                DeleteAction::make(),
+                RestoreAction::make(),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make(),
+                BulkActionGroup::make([
+                    ExportBulkAction::make(),
+                    DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                ]),
             ]);
     }
 

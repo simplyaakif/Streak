@@ -20,6 +20,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
+use App\Support\Admissions\CourseFeePolicy;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -96,14 +97,39 @@ Also mention your name & today Date so that we may know who updated the status')
                         ->where('is_paid', '=', 0)
                         ->get()->toArray()
                 ]))
-                ->schema([
+                ->modalDescription(fn (BatchStudent $record): ?string => $this->feeRulesHint($record))
+                ->schema(fn (BatchStudent $record): array => [
                     Repeater::make('recoveries')->schema([
-                        TextInput::make('amount')->required(),
+                        TextInput::make('amount')
+                            ->required()
+                            ->numeric()
+                            ->disabled(! $record->batch->course->allowsDiscount() && ! $record->batch->course->allowsInstallments())
+                            ->dehydrated(),
                         DatePicker::make('due_date')->required(),
-                    ])->columns(2)
+                    ])
+                        ->columns(2)
+                        ->maxItems($record->batch->course->allowsInstallments() ? null : max(0, 1 - $this->paidRecoveriesCount($record))),
                 ])
-                ->action(function (BatchStudent $record, $data) {
-                    $data = $data['recoveries'];
+                ->action(function (BatchStudent $record, $data, Action $action) {
+                    $data = $data['recoveries'] ?? [];
+
+                    $violations = CourseFeePolicy::violations(
+                        $record->batch->course,
+                        array_column($data, 'amount'),
+                        (float) Recovery::where('batch_student_id', $record->id)->where('is_paid', '=', 0)->sum('amount'),
+                        $this->paidRecoveriesCount($record),
+                    );
+
+                    if ($violations !== []) {
+                        Notification::make()
+                            ->title('Fee schedule not allowed')
+                            ->body(implode(' ', $violations))
+                            ->danger()
+                            ->send();
+
+                        $action->halt();
+                    }
+
                     $old_recoveries = Recovery::where('batch_student_id', $record->id)
                         ->where('is_paid', '=', 0)
                         ->get();
@@ -159,9 +185,26 @@ Also mention your name & today Date so that we may know who updated the status')
         ];
     }
 
+    protected function paidRecoveriesCount(BatchStudent $record): int
+    {
+        return Recovery::where('batch_student_id', $record->id)->where('is_paid', '=', 1)->count();
+    }
+
+    protected function feeRulesHint(BatchStudent $record): ?string
+    {
+        $course = $record->batch->course;
+
+        $rules = array_filter([
+            $course->allowsInstallments() ? null : 'this course does not allow installments, so the admission can only have one recovery',
+            $course->allowsDiscount() ? null : 'this course does not allow a discount, so the unpaid recoveries must keep the same total',
+        ]);
+
+        return $rules === [] ? null : ucfirst(implode('; ', $rules)).'.';
+    }
+
     protected function getTableQuery(): Builder|Relation
     {
-        return BatchStudent::query()->where('student_id', $this->student_id);
+        return BatchStudent::query()->with('batch.course')->where('student_id', $this->student_id);
     }
 
     protected function isTablePaginationEnabled(): bool

@@ -49,6 +49,8 @@
         </label>
     </div>
 
+    @include('livewire.course.partials.fee-rules')
+
     <div class=" mt-12 block">
         <button class="btn btn-indigo mr-2 inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-cyan-600 hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-500" type="submit">
             {{ trans('global.save') }}
