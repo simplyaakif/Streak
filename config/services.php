@@ -34,6 +34,11 @@ return [
         'api_key' => env('EVO_API_KEY'),
         'instance_name'=>env('EVO_INSTANCE_NAME'),
         'base_url'=>env('EVO_BASE_URL'),
-    ]
+    ],
+
+    // Lets register.ace.org.pk look up one admission by its number. Off while the key is empty.
+    'admission_lookup' => [
+        'key' => env('ADMISSION_LOOKUP_KEY'),
+    ],
 
 ];

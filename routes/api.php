@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\AdmissionLookupController;
 use App\Http\Controllers\Api\V1\Admin\CourseApiController;
 use App\Http\Controllers\Api\V1\Admin\MiscApiController;
 use App\Http\Controllers\Api\V1\Admin\QueryApiController;
@@ -25,6 +26,11 @@ Route::group(['prefix' => 'v1', 'as' => 'api.'], function () {
     Route::get('ar/recent-admissions',[MiscApiController::class,'recent_admissions'])
         ->name('ar.recent_admissions');
     Route::get('ar/alums',[MiscApiController::class,'alums']);
+
+    Route::get('admission-lookup/{admission}', AdmissionLookupController::class)
+        ->whereNumber('admission')
+        ->middleware('throttle:30,1')
+        ->name('admission_lookup');
 });
 
 
